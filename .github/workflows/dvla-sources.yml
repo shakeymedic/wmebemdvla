@@ -1,0 +1,17 @@
+# Once a month, checks the GOV.UK DVLA guide for a newer edition or moved sections.
+# A red run means conditions.js needs reviewing (see README, "Updating when DVLA revises the guide").
+name: DVLA guide check
+on:
+  schedule:
+    - cron: '0 7 1 * *'
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-sources.js
