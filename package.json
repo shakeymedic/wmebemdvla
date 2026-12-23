@@ -1,0 +1,8 @@
+{
+  "name": "wmebemdvla",
+  "private": true,
+  "description": "DVLA fitness to drive tool. The tool itself is static HTML; this file only runs the tests.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

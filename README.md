@@ -19,3 +19,7 @@ A static, no-build site that summarises the DVLA's *Assessing fitness to drive: 
 3. Update `DVLA_EDITION` and `DVLA_CHECKED` at the top of `conditions.js`, and `BUILT_FROM` in the script.
 
 Where the tool simplifies or interprets the guide, the entry has an `unsure` note, which the page shows as a "Tool note". Keep those honest when editing.
+
+## Tests
+
+`npm test` (needs Playwright: `npm install --no-save playwright@1 && npx playwright install chromium`) checks that every entry in `conditions.js` is complete, spot-checks the first-seizure rule, and checks search and the group switch in the browser. GitHub runs it on every change, and runs `scripts/check-sources.js` on the 1st of each month.
