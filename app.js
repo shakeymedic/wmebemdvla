@@ -8,7 +8,9 @@
     };
     const SEVERITY = { ok: 0, '!': 1, x: 2 };
     const GROUP_NAME = { 1: 'Group 1 (car and motorcycle)', 2: 'Group 2 (lorry and bus)' };
-    const NOTIFY_RE = /must notify|and notify DVLA|must be reported to DVLA|advised to notify/i;
+    const NOTIFY_RE = /must notify|and notify DVLA|must be reported to DVLA|advised to notify|inform DVLA|DVLA must be notified|DVLA needs to know/i;
+    const STOP_RE = /must not drive|must stop (Group 2 )?driving/i;
+    const OK_BUT_NOTIFY = 'May drive, but DVLA must still be notified';
 
     let group = '1';          // '1', '2' or 'both'
     let filter = 'all';
@@ -27,7 +29,13 @@
 
     function sourceUrl(c) { return DVLA_PAGES[c.src[0]] + '#' + c.src[1]; }
 
-    function linesFor(c, g) { return c.rows.flatMap((r) => r['g' + g]); }
+    // A Group 2 rule that only says "As for Group 1." is shown as the Group 1 rule it points to,
+    // so it still makes sense on its own in Group 2 view and in the discharge advice.
+    function rulesFor(r, g) {
+        return r['g' + g].flatMap((line) => (g === '2' && line[1] === 'As for Group 1.' ? r.g1 : [line]));
+    }
+
+    function linesFor(c, g) { return c.rows.flatMap((r) => rulesFor(r, g)); }
 
     function worst(lines) {
         return lines.reduce((w, [s]) => (SEVERITY[s] > SEVERITY[w] ? s : w), 'ok');
@@ -46,12 +54,20 @@
             a.innerHTML = `<span>${cat.icon} ${escapeHtml(cat.name)}</span><span class="count">${n}</span>`;
             nav.appendChild(a);
         });
-        nav.addEventListener('click', (e) => { if (e.target.closest('a')) closeSidebar(); });
+        nav.addEventListener('click', (e) => {
+            const a = e.target.closest('a');
+            if (!a) return;
+            revealSection(a.hash);
+            closeSidebar();
+        });
     }
 
-    function ruleHtml([s, text]) {
+    function ruleHtml([s, text], i, lines) {
         const sym = SYMBOL[s];
-        return `<div class="rule"><span class="sym ${sym.cls}" title="${sym.label}" aria-label="${sym.label}">${sym.glyph}</span><span>${escapeHtml(text)}</span></div>`;
+        // A tick normally means "need not notify", unless another line of the same rule says to.
+        const stillNotify = s === 'ok' && !/need not notify/i.test(text) && lines.some(([, t]) => NOTIFY_RE.test(t));
+        const label = stillNotify ? OK_BUT_NOTIFY : sym.label;
+        return `<div class="rule"><span class="sym ${sym.cls}" title="${label}" aria-label="${label}">${sym.glyph}</span><span>${escapeHtml(text)}</span></div>`;
     }
 
     function cardHtml(c) {
@@ -59,8 +75,8 @@
             <div class="row">
                 <div class="row-when">${escapeHtml(r.when)}</div>
                 <div class="row-groups">
-                    <div class="group-block g1"><div class="group-tag">Group 1 · car and motorcycle</div>${r.g1.map(ruleHtml).join('')}</div>
-                    <div class="group-block g2"><div class="group-tag">Group 2 · lorry and bus</div>${r.g2.map(ruleHtml).join('')}</div>
+                    <div class="group-block g1"><div class="group-tag">Group 1 · car and motorcycle</div>${rulesFor(r, '1').map(ruleHtml).join('')}</div>
+                    <div class="group-block g2"><div class="group-tag">Group 2 · lorry and bus</div>${rulesFor(r, '2').map(ruleHtml).join('')}</div>
                 </div>
             </div>`).join('');
 
@@ -116,7 +132,7 @@
     const searchIndex = new Map();
     function buildIndex() {
         DVLA_CONDITIONS.forEach((c) => {
-            const text = [c.name, c.aka, c.note, c.src[2], ...c.rows.flatMap((r) => [r.when, ...r.g1.map((l) => l[1]), ...r.g2.map((l) => l[1])])].join(' ');
+            const text = [c.name, c.aka, c.note, c.src[2], ...c.rows.flatMap((r) => [r.when, ...rulesFor(r, '1').map((l) => l[1]), ...rulesFor(r, '2').map((l) => l[1])])].join(' ');
             searchIndex.set(c.id, text.toLowerCase());
         });
     }
@@ -124,7 +140,7 @@
     function matchesFilter(c) {
         if (filter === 'all') return true;
         const lines = groupsInView().flatMap((g) => linesFor(c, g));
-        if (filter === 'x') return lines.some(([s]) => s === 'x');
+        if (filter === 'x') return lines.some(([s, t]) => s === 'x' || STOP_RE.test(t));
         if (filter === 'notify') return lines.some(([, t]) => NOTIFY_RE.test(t));
         return true;
     }
@@ -143,6 +159,21 @@
         });
         $('noResults').hidden = shown > 0;
         $('resultCount').textContent = `${shown} of ${DVLA_CONDITIONS.length} conditions`;
+    }
+
+    function clearFilters() {
+        $('searchInput').value = '';
+        filter = 'all';
+        setChip('all');
+        applyFilters();
+    }
+
+    // Shows a section that the search or filter is hiding, so a link to it has somewhere to go.
+    function revealSection(hash) {
+        const sec = hash.startsWith('#cat-') && $(hash.slice(1));
+        if (!sec || !sec.hidden) return;
+        clearFilters();
+        sec.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
 
     /* ---------- Group and theme ---------- */
@@ -174,14 +205,22 @@
         $('sidebar').classList.add('open');
         $('scrim').hidden = false;
         $('hamburger').setAttribute('aria-expanded', 'true');
+        $('top').inert = true;
+        $('sidebar').focus();
     }
-    function closeSidebar() {
+    function closeSidebar(returnFocus) {
+        if (!$('sidebar').classList.contains('open')) return;
         $('sidebar').classList.remove('open');
         $('scrim').hidden = true;
         $('hamburger').setAttribute('aria-expanded', 'false');
+        $('top').inert = false;
+        if (returnFocus) $('hamburger').focus();
     }
 
     /* ---------- Discharge advice ---------- */
+
+    // Keeps keyboard focus inside the dialogue while it is open.
+    function setPageInert(on) { ['hamburger', 'sidebar', 'top'].forEach((id) => { $(id).inert = on; }); }
 
     function openLetter(id) {
         letterCondition = DVLA_CONDITIONS.find((c) => c.id === id);
@@ -193,12 +232,19 @@
         select.disabled = letterCondition.rows.length === 1;
         $('letterGroup').value = group === '2' ? '2' : '1';
         $('letterModal').hidden = false;
+        setPageInert(true);
         updateLetter();
         (letterCondition.rows.length > 1 ? select : $('letterGroup')).focus();
     }
 
     function closeLetter() {
         $('letterModal').hidden = true;
+        // Never carry one patient's details into the next letter.
+        $('ptName').value = '';
+        $('ptId').value = '';
+        $('letterText').textContent = '';
+        letterCondition = null;
+        setPageInert(false);
         if (lastFocus) lastFocus.focus();
     }
 
@@ -206,12 +252,12 @@
         const c = letterCondition;
         const row = c.rows[Number($('scenarioSelect').value) || 0];
         const g = $('letterGroup').value;
-        const lines = row['g' + g].map(([, t]) => t);
+        const lines = rulesFor(row, g).map(([, t]) => t);
         const name = $('ptName').value.trim() || '[Patient name]';
         const pid = $('ptId').value.trim() || '[ID]';
         const doc = $('clinicianName').value.trim() || '[Clinician]';
         const date = new Date().toLocaleDateString('en-GB');
-        const situation = c.rows.length > 1 ? `\nSituation: ${row.when}` : '';
+        const situation = row.when !== c.name ? `\nSituation: ${row.when}` : '';
         const source = `DVLA, Assessing fitness to drive (${DVLA_EDITION}), ${c.src[2]}:\n${sourceUrl(c)}`;
 
         if (letterView === 'notes') {
@@ -282,8 +328,12 @@
         ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        try { document.execCommand('copy'); done(); } catch (e) { alert('Copy failed. Please select the text and copy it manually.'); }
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { /* reported below */ }
         ta.remove();
+        $('copyBtn').focus();
+        if (ok) done();
+        else alert('Copy failed. Please select the text and copy it manually.');
     }
 
     function printLetter() {
@@ -312,16 +362,14 @@
     }
 
     function highlightFromHash() {
+        revealSection(location.hash);
         const m = location.hash.match(/^#c-([\w-]+)$/);
         document.querySelectorAll('.card.highlight').forEach((el) => el.classList.remove('highlight'));
         if (!m) return;
         const card = $('c-' + m[1]);
         if (!card) return;
         if (card.hidden) {
-            $('searchInput').value = '';
-            filter = 'all';
-            setChip('all');
-            applyFilters();
+            clearFilters();
         }
         card.classList.add('highlight');
         card.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -360,8 +408,9 @@
             applyFilters();
         }));
         $('searchInput').addEventListener('input', applyFilters);
-        $('hamburger').addEventListener('click', () => ($('sidebar').classList.contains('open') ? closeSidebar() : openSidebar()));
-        $('scrim').addEventListener('click', closeSidebar);
+        $('hamburger').addEventListener('click', () => ($('sidebar').classList.contains('open') ? closeSidebar(true) : openSidebar()));
+        $('scrim').addEventListener('click', () => closeSidebar(true));
+        window.matchMedia('(max-width: 768px)').addEventListener('change', () => closeSidebar());
 
         $('conditionList').addEventListener('click', (e) => {
             const letterBtn = e.target.closest('[data-letter]');
@@ -388,7 +437,7 @@
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
             if (!$('letterModal').hidden) closeLetter();
-            else closeSidebar();
+            else closeSidebar(true);
         });
 
         window.addEventListener('hashchange', highlightFromHash);

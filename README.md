@@ -22,4 +22,4 @@ Where the tool simplifies or interprets the guide, the entry has an `unsure` not
 
 ## Tests
 
-`npm test` (needs Playwright: `npm install --no-save playwright@1 && npx playwright install chromium`) checks that every entry in `conditions.js` is complete, spot-checks the first-seizure rule, and checks search and the group switch in the browser. GitHub runs it on every change, and runs `scripts/check-sources.js` on the 1st of each month.
+`npm test` (needs Playwright: `npm install --no-save playwright@1 && npx playwright install chromium`) checks that every entry in `conditions.js` is complete, spot-checks the first-seizure rule, and checks search, filters, the menu, the discharge advice and offline use in the browser. GitHub runs it on every change, and runs `scripts/check-sources.js` on the 1st of each month.

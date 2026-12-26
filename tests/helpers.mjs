@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 let playwright;
 try { playwright = require('playwright'); }
 catch { playwright = require(path.join(execSync('npm root -g').toString().trim(), 'playwright')); }
+export { playwright };
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

@@ -169,6 +169,7 @@ header h2 { font-size: 1rem; font-weight: 400; color: var(--text-muted); margin:
     background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 18px 18px 16px 22px; display: flex; flex-direction: column; position: relative; overflow: hidden;
 }
+.card[hidden] { display: none; }
 .card::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 5px; background: var(--border); }
 .card[data-worst="x"]::before { background: var(--risk-stop); }
 .card[data-worst="!"]::before { background: var(--risk-warn); }
@@ -246,8 +247,9 @@ body.mode-g1 .group-block.g2, body.mode-g2 .group-block.g1 { display: none; }
 }
 
 @media (max-width: 768px) {
-    .sidebar { transform: translateX(-100%); width: 82%; max-width: 320px; }
-    .sidebar.open { transform: translateX(0); box-shadow: var(--shadow); }
+    /* Hidden, not just off-screen, so the closed menu cannot take keyboard focus. */
+    .sidebar { transform: translateX(-100%); visibility: hidden; width: 82%; max-width: 320px; transition: transform 0.3s ease, visibility 0s linear 0.3s; }
+    .sidebar.open { transform: translateX(0); visibility: visible; box-shadow: var(--shadow); transition: transform 0.3s ease; }
     .main-content { margin-left: 0; padding: 60px 16px 20px; }
     .hamburger { display: block; }
     html { scroll-padding-top: 64px; }
@@ -261,7 +263,7 @@ body.mode-g1 .group-block.g2, body.mode-g2 .group-block.g1 { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .sidebar { transition: none; }
+    .sidebar, .sidebar.open { transition: none; }
 }
 
 @media print {
