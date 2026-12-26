@@ -81,3 +81,7 @@ No on-screen words changed for these findings, so there are no old or new words 
 - **Layout:** I viewed the banner, principles panel and ICD card at 360 and 1280 pixels wide, and five other changed cards at 360 only. Nothing overflowed or was clipped.
 - **Not checked:** a real phone, a printed letter, or the separate DVLA A3 poster, which may carry the same wording.
 - **"Content checked" date:** still 10 October 2026, because only the sections above were re-read.
+
+## Source check by Claude (26 Dec 2026)
+
+Every cited source was read before publishing, and every remaining change matches: GOV.UK surrendering your licence (3 months), INF188/6 Section 88 conditions (PDF), GMC paragraphs 7, 9 and 10, NICE CG109 1.5.2.2, DVLA cardiovascular chapter (successful catheter ablation rows, ICD secondary and primary prevention rows including "except during normal clinical testing", ACS rows including the Takotsubo exemption, aortic aneurysm Group 2 at 5.5 cm or less), and the DVLA diabetes chapter (Group 2 insulin: stable medical condition for at least one month before applying). The C09 temporary-insulin change stays reverted. Nothing dropped.
