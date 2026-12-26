@@ -10,7 +10,8 @@
  * notifying DVLA,  ok = may drive and need not notify DVLA.
  *
  * Each condition: { id, name, cat, aka (extra search words), src: [page key, anchor, label],
- *   rows: [{ when, g1: [[symbol, text], ...], g2: [[symbol, text], ...] }], note, unsure }
+ *   rows: [{ when, g1: [[symbol, text], ...], g2: [[symbol, text], ...] }], note, unsure,
+ *   interim (advice while awaiting assessment, added to the discharge advice and notes entry) }
  */
 
 const DVLA_EDITION = 'November 2025 edition, updated on GOV.UK 7 November 2025';
@@ -41,6 +42,10 @@ const DVLA_CATEGORIES = [
 ];
 
 const G2_ICD_BAR = [['x', 'ICD implantation is a permanent bar to Group 2. Must not drive and must notify DVLA. Licence refused or revoked permanently.']];
+
+// NICE, not DVLA, so it is shown as a tool note and not as "From the guide".
+const TLOC_INTERIM = 'Anyone waiting for a specialist assessment of a blackout must not drive in the meantime, even if the rule above says they may (NICE CG109, recommendation 1.5.2.2).';
+const TLOC_UNSURE = 'Use this card only once the cause is established. ' + TLOC_INTERIM;
 
 const DVLA_CONDITIONS = [
 
@@ -133,7 +138,9 @@ const DVLA_CONDITIONS = [
                 g2: [['x', 'Must notify DVLA and must not drive.'], ['ok', 'If associated with an avoidable provocation and not while driving: may drive after recovery from the most recent episode.'], ['x', 'Otherwise: may resume 6 months after the most recent episode, subject to an appropriate specialist report.']]
             }
         ],
-        note: 'Reflex syncope needs a positive diagnosis on the balance of probability; if no cause can be attributed, use the unexplained loss of consciousness standard. A reliable prodrome occurs predictably, is recognised by the driver and lasts long enough to stop the vehicle safely. An avoidable provocation is one not expected to occur while driving (for example a medical procedure or prolonged standing). If any of several episodes lacked a reliable prodrome, use the "without a reliable prodrome" standard.'
+        note: 'Reflex syncope needs a positive diagnosis on the balance of probability; if no cause can be attributed, use the unexplained loss of consciousness standard. A reliable prodrome occurs predictably, is recognised by the driver and lasts long enough to stop the vehicle safely. An avoidable provocation is one not expected to occur while driving (for example a medical procedure or prolonged standing). If any of several episodes lacked a reliable prodrome, use the "without a reliable prodrome" standard.',
+        unsure: TLOC_UNSURE,
+        interim: TLOC_INTERIM
     },
     {
         id: 'reflex-syncope-no-prodrome', cat: 'blackouts',
@@ -151,7 +158,10 @@ const DVLA_CONDITIONS = [
                 g1: [['x', 'Must not drive and must notify DVLA. With an avoidable provocation and not while driving: may resume 3 months after the most recent episode. Otherwise: 6 months after the most recent episode.']],
                 g2: [['x', 'Must not drive and must notify DVLA. Relicensing may be considered 12 months after the most recent episode, subject to an appropriate specialist report.']]
             }
-        ]
+        ],
+        note: 'Reflex syncope needs a positive diagnosis on the balance of probability; if no cause can be attributed, use the unexplained loss of consciousness standard.',
+        unsure: TLOC_UNSURE,
+        interim: TLOC_INTERIM
     },
     {
         id: 'unexplained-loc', cat: 'blackouts',
@@ -213,7 +223,9 @@ const DVLA_CONDITIONS = [
             g1: [['!', 'Presyncope is relevant only if medical opinion considers it made the person unable to safely control or stop a vehicle; the syncope standards then apply. Blackouts attributed to POTS or orthostatic hypotension need notifying (and DVLA enquiry) only if medical opinion considers them relevant to driving.']],
             g2: [['!', 'As for Group 1: notify only if medical opinion considers the episodes relevant to driving; if presyncope prevented safe control of a vehicle, the syncope standards apply.']]
         }],
-        note: 'The guide asks for anyone with transient loss of consciousness to be assessed as soon as possible by a healthcare professional for driving advice.'
+        note: 'The guide asks for anyone with transient loss of consciousness to be assessed as soon as possible by a healthcare professional for driving advice.',
+        unsure: TLOC_UNSURE,
+        interim: TLOC_INTERIM
     },
 
     /* ---------------- Stroke, head injury & neurology ---------------- */
@@ -553,13 +565,13 @@ const DVLA_CONDITIONS = [
         rows: [
             {
                 when: 'Treated by successful PCI',
-                g1: [['x', 'Must not drive but need not notify DVLA. May resume 1 week after the ACS if no other urgent revascularisation is planned (within 4 weeks), LV ejection fraction is at least 40% before discharge, and there is no other disqualifying condition. If any of these is not met: 4 weeks.']],
-                g2: [['x', 'Must not drive and must notify DVLA. Licence refused or revoked. May be relicensed after at least 6 weeks if LV ejection fraction is at least 40%, the exercise or functional test requirements (Appendix C) are met and there is no other disqualifying condition.']]
+                g1: [['x', 'Must not drive but need not notify DVLA. May resume 1 week after the ACS if no other urgent revascularisation is planned (within 4 weeks), LV ejection fraction is at least 40% before discharge, and there is no other disqualifying condition. If any of these is not met: 4 weeks from the acute event, provided there is no other disqualifying condition.']],
+                g2: [['x', 'Must not drive and must notify DVLA. Licence refused or revoked. May be relicensed after at least 6 weeks if LV ejection fraction is at least 40%, the exercise or functional test requirements (Appendix C) are met (no test needed for Takotsubo without known coronary artery disease) and there is no other disqualifying condition.']]
             },
             {
-                when: 'Not treated by PCI',
+                when: 'Not treated by successful PCI',
                 g1: [['x', 'Must not drive but need not notify DVLA. May resume 4 weeks after the acute event if there is no other disqualifying condition.']],
-                g2: [['x', 'Must not drive and must notify DVLA. As above: at least 6 weeks, LVEF at least 40% and functional tests met.']]
+                g2: [['x', 'Must not drive and must notify DVLA. Licence refused or revoked. May be relicensed after at least 6 weeks if LV ejection fraction is at least 40%, the exercise or functional test requirements (Appendix C) are met (no test needed for Takotsubo without known coronary artery disease) and there is no other disqualifying condition.']]
             }
         ],
         note: 'Takotsubo cardiomyopathy without known coronary artery disease does not need a functional cardiac test for Group 2. A transient arrhythmia during an ACS is covered by the ACS standard.'
@@ -612,21 +624,22 @@ const DVLA_CONDITIONS = [
     },
     {
         id: 'ablation', cat: 'cardio',
-        name: 'Catheter ablation',
+        name: 'Successful catheter ablation',
         aka: 'ablation EP study AF ablation SVT ablation VT ablation',
         src: ['cardio', 'successful-catheter-ablation', 'Cardiovascular disorders: Successful catheter ablation'],
         rows: [
             {
                 when: 'VT ablation with impaired ventricular function, or congenital heart disease',
-                g1: [['x', 'Must not drive for at least 4 weeks; need not notify DVLA. Arrhythmia must be controlled.']],
-                g2: [['x', 'Must not drive and must notify DVLA. Relicensing after arrhythmia controlled for at least 3 months and LVEF at least 40%.']]
+                g1: [['x', 'Must not drive for at least 4 weeks; need not notify DVLA. Arrhythmia must be controlled, with no other disqualifying condition.']],
+                g2: [['x', 'Must not drive and must notify DVLA. Relicensing after arrhythmia controlled for at least 3 months and LVEF at least 40%, with no other disqualifying condition.']]
             },
             {
                 when: 'Other ablations',
-                g1: [['x', 'Must not drive for at least 2 days; need not notify DVLA.']],
-                g2: [['x', 'Must not drive for at least 2 weeks; need not notify DVLA. LVEF must be at least 40%.']]
+                g1: [['x', 'Must not drive for at least 2 days; need not notify DVLA. May then resume if there is no other disqualifying condition.']],
+                g2: [['x', 'Must not drive for at least 2 weeks; need not notify DVLA. LVEF must be at least 40%, with no other disqualifying condition.']]
             }
-        ]
+        ],
+        unsure: 'The guide gives these intervals for successful ablation only. If ablation was unsuccessful or the arrhythmia persists, use the Arrhythmia standard instead.'
     },
     {
         id: 'pacemaker', cat: 'cardio',
@@ -651,12 +664,12 @@ const DVLA_CONDITIONS = [
                 g2: G2_ICD_BAR
             },
             {
-                when: 'Appropriate shock or incapacitating anti-tachycardia pacing (for VT or VF)',
+                when: 'Appropriate shock, or appropriate anti-tachycardia pacing that caused or was likely to cause incapacity (for VT or VF)',
                 g1: [['x', 'Must not drive and must notify DVLA. May resume 6 months after the most recent appropriate therapy.']],
                 g2: G2_ICD_BAR
             },
             {
-                when: 'Inappropriate shock (for example due to AF or programming)',
+                when: 'Inappropriate shock, or inappropriate anti-tachycardia pacing that caused or was likely to cause incapacity (for example due to AF or programming)',
                 g1: [['x', 'Must not drive. May resume 1 month after complete control of the cause to the cardiologist\'s satisfaction; need not notify DVLA.']],
                 g2: G2_ICD_BAR
             },
@@ -672,8 +685,8 @@ const DVLA_CONDITIONS = [
             },
             {
                 when: 'Prophylactic ICD (primary prevention) in an asymptomatic person',
-                g1: [['x', 'Must not drive for 1 month after implantation and must notify DVLA. If it later delivers a shock or incapacitating anti-tachycardia pacing, apply the secondary prevention rules.']],
-                g2: [['x', 'Licence refused or revoked permanently. This also applies if an ICD is recommended but not implanted or is declined.']]
+                g1: [['x', 'Must not drive for 1 month after implantation and must notify DVLA. May resume after 1 month if still asymptomatic and no ICD therapy has been needed. If it later delivers a shock, or anti-tachycardia pacing that caused or was likely to cause incapacity (except during normal clinical testing): must not drive and must notify DVLA, and the secondary prevention rules apply.']],
+                g2: [['x', 'Must not drive and must notify DVLA. Licence refused or revoked permanently. This also applies if an ICD is recommended but not implanted or is declined.']]
             }
         ]
     },
@@ -686,7 +699,7 @@ const DVLA_CONDITIONS = [
             {
                 when: 'Unrepaired aneurysm',
                 g1: [['!', 'Under 6.0 cm: may drive and need not notify DVLA.'], ['!', '6.0 to 6.4 cm: may drive but must notify DVLA (annual review licence).'], ['x', '6.5 cm or more: must not drive and must notify DVLA. Licence refused or revoked.']],
-                g2: [['!', '5.5 cm or less: may drive but must notify DVLA.'], ['x', 'Over 5.5 cm: must not drive and must notify DVLA. Licence refused or revoked.']]
+                g2: [['!', '5.5 cm or less: may drive if there is no other disqualifying condition, but must notify DVLA. Functional test requirements (Appendix C) apply for abdominal, descending thoracic and arch aneurysms.'], ['x', 'Over 5.5 cm: must not drive and must notify DVLA. Licence refused or revoked.']]
             },
             {
                 when: 'After open repair, EVAR or TEVAR',
@@ -919,7 +932,7 @@ const DVLA_CONDITIONS = [
         rows: [{
             when: 'On insulin (other than temporary treatment)',
             g1: [['!', 'Must notify DVLA and meet all the criteria: adequate awareness of hypoglycaemia; not 2 or more severe hypos while awake in the last 12 months (and the most recent over 3 months ago); appropriate glucose monitoring (at the start of the first journey and at least every 2 hours while driving); meets the vision standards; no disqualifying complications; under regular review. Licence for 1, 2 or 3 years.']],
-            g2: [['!', 'Must stop Group 2 driving when starting insulin until DVLA decides, and must notify DVLA. Needs full hypoglycaemia awareness, no severe hypo in the last 12 months, glucose testing at least twice daily (including non-driving days) and before and every 2 hours during driving, 4 weeks of stored meter readings, and an annual independent diabetes specialist examination. 1-year licence.']]
+            g2: [['!', 'Must stop Group 2 driving when starting insulin until DVLA decides, and must notify DVLA. Needs a stable condition for at least 1 month before applying, full hypoglycaemia awareness, no severe hypo in the last 12 months, glucose testing at least twice daily (including non-driving days) and before and every 2 hours during driving, 4 weeks of stored meter readings, and an annual independent diabetes specialist examination. 1-year licence.']]
         }],
         note: 'CGM may be used for driving if approved for non-adjunctive use; drivers must also carry a finger-prick meter. Alarms should be set above 4.0 mmol/L while driving. A driver who depends on alarms to recognise low glucose must stop driving and notify DVLA.'
     },

@@ -153,6 +153,63 @@ test('B04: both outputs state the situation, including on single-rule cards', as
     assert.doesNotMatch(await letter(p), /Situation:/, 'no repeat when it is the same as the condition name');
 });
 
+// Opens a card's discharge advice for one situation and licence group, and returns both outputs.
+async function outputs(p, id, row, group) {
+    await openLetter(p, id);
+    if (row) await set(p, '#scenarioSelect', row);
+    await set(p, '#letterGroup', group);
+    const out = [];
+    for (const view of ['letter', 'notes']) {
+        await p.click(`[data-view="${view}"]`);
+        out.push(await letter(p));
+    }
+    await p.click('#closeModal');
+    return out;
+}
+
+// Rules corrected against DVLA, GMC and NICE on 26 Dec 2026 (see docs/perplexity-clinical-fixes.md).
+test('C01: the letter says a surrendered or revoked licence must be reapplied for', async () => {
+    const p = await openPage();
+    const [patientLetter] = await outputs(p, 'first-seizure', 0, '1');
+    assert.match(patientLetter, /3 months or more, check whether you need to surrender your licence/);
+    assert.match(patientLetter, /surrendered or revoked, you must reapply before driving again/);
+});
+
+test('C02 and C03: Section 88 limits and the two GMC disclosure routes are stated', async () => {
+    const p = await openPage();
+    const banner = await text(p, '.banner');
+    assert.match(banner, /cannot understand this advice, or if they keep driving when unfit despite persuasion/);
+    const principles = await text(p, '#principles');
+    for (const words of [/INF188\/6/, /within the last 12 months/, /disqualified by a court/, /high-risk offender/, /persuade them to stop/, /consider any objections/, /record it in their notes/]) assert.match(principles, words);
+});
+
+test('C04: syncope cards and outputs say not to drive while awaiting specialist assessment', async () => {
+    const p = await openPage();
+    const wait = /waiting for a specialist assessment of a blackout must not drive in the meantime/;
+    for (const id of ['reflex-syncope-prodrome', 'reflex-syncope-no-prodrome', 'presyncope-pots']) {
+        assert.match(await text(p, `#c-${id} .card-unsure`), wait, id);
+        for (const g of ['1', '2']) for (const out of await outputs(p, id, 0, g)) assert.match(out, wait, `${id} Group ${g}`);
+    }
+    for (const out of await outputs(p, 'stroke', 0, '1')) assert.doesNotMatch(out, wait);
+});
+
+test('C05 to C09: corrected cardiac and insulin rules reach both outputs', async () => {
+    const p = await openPage();
+    const has = async (id, row, g, ...words) => {
+        for (const out of await outputs(p, id, row, g)) for (const w of words) assert.match(out, w, `${id} row ${row} Group ${g}`);
+    };
+    for (const row of [0, 1]) for (const g of ['1', '2']) await has('ablation', row, g, /Successful catheter ablation/, /no other disqualifying condition/);
+    await has('icd', 1, '1', /likely to cause incapacity/);
+    await has('icd', 2, '1', /inappropriate anti-tachycardia pacing that caused or was likely to cause incapacity/);
+    await has('icd', 5, '1', /still asymptomatic and no ICD therapy/, /likely to cause incapacity \(except during normal clinical testing\)/);
+    await has('icd', 5, '2', /Must not drive and must notify DVLA\. Licence refused or revoked permanently/);
+    await has('acs', 0, '1', /4 weeks from the acute event, provided there is no other disqualifying condition/);
+    await has('acs', 1, '1', /Not treated by successful PCI/);
+    for (const row of [0, 1]) await has('acs', row, '2', /at least 6 weeks/, /Takotsubo without known coronary/, /no other disqualifying condition/);
+    await has('aortic-aneurysm', 0, '2', /5\.5 cm or less: may drive if there is no other disqualifying condition/, /Functional test requirements/);
+    await has('insulin', 0, '2', /stable condition for at least 1 month before applying/);
+});
+
 test('B08: Tab and Shift+Tab never reach the page behind the dialogue', async () => {
     for (const width of [320, 1280]) {
         const p = await openPage('index.html', { width });

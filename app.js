@@ -268,6 +268,7 @@
                 '',
                 'DVLA standard:',
                 ...lines.map((l) => '- ' + l),
+                ...(c.interim ? ['', `While awaiting assessment: ${c.interim}`] : []),
                 '',
                 'Patient advised of the above and of their legal duty to notify DVLA where required, and that driving against medical advice may affect their insurance.',
                 'Patient understanding confirmed: [yes/no]',
@@ -280,8 +281,10 @@
         const steps = [
             '- Follow the advice above. If it says you must not drive, do not drive until the stated time has passed and any conditions are met.',
             '- If it says you must notify DVLA, it is your legal responsibility to do so: www.gov.uk/driving-medical-conditions (Northern Ireland: www.nidirect.gov.uk/articles/how-tell-dva-about-medical-condition).',
+            '- If you are told not to drive for 3 months or more, check whether you need to surrender your licence: www.gov.uk/driving-medical-conditions. If your licence is surrendered or revoked, you must reapply before driving again, even if the stated time has passed.',
             '- If you drive against medical advice, your motor insurance may not be valid.'
         ];
+        if (c.interim) steps.unshift('- ' + c.interim);
         if (g === '1') steps.push('- If you also drive lorries, buses or minibuses (Group 2, including C1 or D1), stricter rules apply. Please tell us or your GP.');
         steps.push('- If you are unsure, ask your GP or the specialist looking after you.');
 
